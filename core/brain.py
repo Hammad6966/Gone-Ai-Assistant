@@ -2,8 +2,12 @@
 import ollama
 import json
 import re
+import os
+import requests
+import pyperclip
 import pywhatkit
 import pyautogui
+import psutil
 from datetime import datetime
 from actions import system, browser
 
@@ -46,6 +50,22 @@ def process_command(user_input):
     global chat_history
     user_input = user_input.lower()
     print(f"DEBUG: Brain received: '{user_input}'")
+
+    # --- LEVEL 0: MEMORY STORAGE ---
+    if "remember that" in user_input:
+        note = user_input.replace("remember that", "").strip()
+        with open("memory.txt", "a") as f:
+            f.write(f"{note}\n")
+        return "Data stored in long-term memory."
+
+    if "what did i tell you" in user_input or "recall" in user_input:
+        try:
+            with open("memory.txt", "r") as f:
+                memories = f.read()
+            if not memories: return "Memory banks are empty."
+            return f"Accessing archives: {memories}"
+        except:
+            return "Memory file missing."
 
     # --- THE FAST LANE (Instant Actions) ---
     
@@ -130,6 +150,44 @@ def process_command(user_input):
     # 8. TIME
     if "time" in user_input:
         return f"The time is {datetime.now().strftime('%I:%M %p')}."
+
+    # 9. SYSTEM STATUS / BATTERY (The HUD)
+    if "status" in user_input or "system" in user_input or "battery" in user_input or "charge" in user_input:
+        battery = psutil.sensors_battery()
+        percent = int(battery.percent)
+        plugged = "charging" if battery.power_plugged else "draining"
+        cpu = psutil.cpu_percent(interval=0.1)
+        mem = psutil.virtual_memory().percent
+        return f"Systems are operating at {cpu}% CPU load. Memory is at {mem}%. Battery is {percent}% and {plugged}."
+
+    # 10. WEATHER (Atmospheric Sensors)
+    if "weather" in user_input or "temperature" in user_input:
+        try:
+            # Uses wttr.in for instant weather (No API key needed)
+            city = "Islamabad"  # Change to your city
+            url = f"https://wttr.in/{city}?format=%C+%t"
+            res = requests.get(url)
+            weather = res.text.strip()
+            return f"Current condition in {city}: {weather}."
+        except:
+            return "I cannot access atmospheric sensors right now."
+
+    # 11. SCREENSHOT (Vision Capture)
+    if "screenshot" in user_input or "capture" in user_input:
+        timestamp = datetime.now().strftime("%H-%M-%S")
+        filename = f"visual_log_{timestamp}.png"
+        pyautogui.screenshot(filename)
+        os.startfile(filename)  # Opens the image immediately
+        return "Visual captured and saved to logs."
+
+    # 12. CLIPBOARD (Intelligence Reader)
+    if "read this" in user_input or "clipboard" in user_input or "what did i copy" in user_input:
+        content = pyperclip.paste()
+        if content:
+            # Limit to 100 characters so he doesn't read a whole book
+            preview = content[:100]
+            return f"Clipboard contains: {preview}..."
+        return "Clipboard is empty, My Lord."
 
     # --- THE SLOW LANE (Llama 3) ---
     print("DEBUG: Unknown command. Asking Llama 3...")

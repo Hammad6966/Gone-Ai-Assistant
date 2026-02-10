@@ -77,7 +77,7 @@ def listen(timeout=5, phrase_time_limit=8):
     
     try:
         with current_mic as source:
-            print(f"Gone: Listening... [{current_mic_name}]")
+            print(f"Eon: Listening... [{current_mic_name}]")
             try:
                 audio = r.listen(source, timeout=timeout, phrase_time_limit=phrase_time_limit)
                 command = r.recognize_google(audio)
