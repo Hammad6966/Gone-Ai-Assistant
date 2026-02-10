@@ -68,10 +68,24 @@ def process_command(user_input):
         pyautogui.scroll(800)   # Positive number = Scroll Up
         return "Scrolling up."
 
-    # 3. MEDIA CONTROLS (Pause/Start/Stop)
+    # 3. MEDIA CONTROLS (Global Control Upgrade)
+    # This works for YouTube, Spotify, and VLC - even in the background.
     if "pause" in user_input or "stop" in user_input or "resume" in user_input or "start" in user_input:
-        pyautogui.press("space")
+        # Instead of "space", we press the hardware "Play/Pause" key
+        pyautogui.press("playpause") 
         return "Media toggled."
+        
+    if "next" in user_input or "skip" in user_input:
+        pyautogui.press("nexttrack")
+        return "Skipping track."
+        
+    if "previous" in user_input or "back" in user_input:
+        pyautogui.press("prevtrack")
+        return "Previous track."
+        
+    if "mute" in user_input or "unmute" in user_input:
+        pyautogui.press("volumemute")
+        return "Volume toggled."
 
     # 4. PLAY MUSIC (Auto-Play)
     if "play" in user_input:
