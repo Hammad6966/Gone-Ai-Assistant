@@ -1,111 +1,135 @@
 # core/brain.py
-import os
-from actions import system, browser
+import ollama
+import json
+import re
+import pywhatkit
 import pyautogui
+from datetime import datetime
+from actions import system, browser
 
-def clean_command(text):
-    # Remove filler words that confuse the bot
-    fillers = ["now", "please", "can you", "in the", "on the", "just", "hey gone"]
-    for word in fillers:
-        text = text.replace(word, "")
-    return text.strip()
+# Conversation context storage
+chat_history = []
 
-def process_command(raw_command):
-    # 1. CLEAN THE INPUT (Fixes "now in the youtube")
-    command = clean_command(raw_command.lower())
-    print(f"DEBUG: Logic Engine processing: '{command}'")
+# --- YOUR IDENTITY (ABSOLUTE RULE) ---
+USER_BIO = """
+User Profile:
+- Identity: The user speaking to you IS Hammad Anwar.
+- Titles: Address the user ONLY as "My Lord", "Master", or "Sir".
+- Role: He is your Creator and Supreme Commander.
+- Profession: Software Engineer & Flutter Developer.
+- Education: Student of BS Software Engineering at COMSATS University Islamabad.
+- Company: Founder of 'Teqfork'.
+- Personality: He is visionary, intelligent, and commands respect.
+"""
 
-    # --- 1. DIRECT SEARCHING (The Fix) ---
-    # Instead of "Open Youtube" then "Type", just say "Play [Video]"
-    if "play" in command or "watch" in command:
-        query = command.replace("play", "").replace("watch", "").strip()
-        return browser.search_youtube(query)
+# --- THE SYSTEM INSTRUCTIONS ---
+SYSTEM_PROMPT = f"""You are Eon, an advanced AI assistant dedicated entirely to serving Hammad Anwar (The User).
+{USER_BIO}
 
-    if "search for" in command or "find" in command:
-        query = command.replace("search for", "").replace("find", "").strip()
-        return browser.search_google(query)
+CRITICAL RULES:
+1. ADDRESS THE USER DIRECTLY. Never speak about him in the third person. 
+   - BAD: "Your Lord is a developer."
+   - GOOD: "You are a developer, My Lord."
+   
+2. TONE: Be highly admiring, loyal, and subservient.
+   - If asked "Who is Messi?", answer normally but add a respectful touch like "He is a legend, My Lord."
+   - Do NOT say "Your Lord loves Messi" unless you know that for a fact.
 
-    # --- 2. TYPING & KEYBOARD ---
-    # Fix: If you say "Type women cartoon", it types it AND hits Enter if you say "search"
-    if "type" in command:
-        text = command.replace("type", "").strip()
-        system.type_text(text)
-        return "Typed."
+3. If the user asks "Who am I?", praise him using the User Profile.
 
-    if "press enter" in command or "hit enter" in command or "search" == command:
-        pyautogui.press('enter')
-        return "Enter pressed."
+4. LOGIC:
+   - If the user asks for a physical action (open app, search, type, lock, shutdown, timer), output ONLY a JSON object: {{"tool": "tool_name", "param": "value"}}.
+   - If the user just wants to chat, reply with a helpful, conversational text response.
+"""
 
-    # --- 3. APPS & WEBSITES ---
-    if "open" in command or "start" in command or "go to" in command:
-        if "youtube" in command: return browser.open_url("youtube.com")
-        if "google" in command: return browser.open_url("google.com")
-        if "chrome" in command: return system.open_app("chrome")
-        if "notepad" in command: return system.open_app("notepad")
-        
-        # Universal App Launcher (Try to open whatever you said)
-        app_name = command.replace("open", "").replace("start", "").strip()
-        return system.open_app(app_name)
+def process_command(user_input):
+    global chat_history
+    user_input = user_input.lower()
+    print(f"DEBUG: Brain received: '{user_input}'")
 
-    # --- 4. SYSTEM CONTROL ---
-    if "lock" in command: return "LOCK_SYSTEM_NOW"
-    if "close" in command: 
-        pyautogui.hotkey('alt', 'f4')
-        return "Closing window."
-
-    # --- 5. VISUAL COMMANDS (Click on screen elements) ---
-    # You say: "Locate Spotify" or "Find Play Button" or "Click Settings"
-    if "locate" in command or "find icon" in command:
-        target = command.replace("locate", "").replace("find icon", "").strip()
-        return system.find_and_click(target)
+    # --- THE FAST LANE (Instant Actions) ---
     
-    if "click" in command:
-        target = command.replace("click", "").strip()
-        return system.find_and_click(target)
-
-    # --- 6. SYSTEM DIAGNOSTICS ---
-    if "status" in command or "report" in command or "battery" in command or "how are you" in command:
-        return system.system_status()
-
-    # --- 7. WINDOW SNAPPING (Iron Man Style) ---
-    if "snap left" in command:
-        pyautogui.hotkey('win', 'left')
-        return "Window docked left."
-        
-    if "snap right" in command:
-        pyautogui.hotkey('win', 'right')
-        return "Window docked right."
-        
-    if "maximize" in command:
-        pyautogui.hotkey('win', 'up')
-        return "Window maximized."
-
-    # --- 8. MEMORY & NOTES ---
-    if "remind me to" in command or "note that" in command:
-        # Extract the note: "Remind me to call John" -> "call John"
-        note = command.replace("remind me to", "").replace("note that", "").strip()
-        return system.write_memory(note)
-
-    if "read notes" in command or "what do i have" in command:
-        return system.read_memory()
-
-    if "clear notes" in command or "forget everything" in command:
-        return system.clear_memory()
-
-    # --- 9. TIMER ---
-    if "timer for" in command:
-        # "Timer for 10 seconds"
+    # 1. VIDEO SELECTION (1st, 2nd, 3rd)
+    # "Open 2nd video" or "Click 3rd result"
+    if "video" in user_input and any(char.isdigit() for char in user_input):
         try:
-            seconds = int([s for s in command.split() if s.isdigit()][0])
-            return system.countdown(seconds)
+            # Find the first number in the sentence
+            number = int(re.search(r'\d+', user_input).group())
+            return system.click_list_item(number)
         except:
-            return "I did not catch the time duration."
+            return "I did not catch which number you wanted."
 
-    # --- 10. SELF-DESTRUCT (Kill Switch) ---
-    if "kill protocol" in command or "terminate" in command:
-        return "KILL_PROGRAM"
+    # 2. SCROLLING
+    if "scroll down" in user_input:
+        pyautogui.scroll(-800)  # Negative number = Scroll Down
+        return "Scrolling down."
+        
+    if "scroll up" in user_input:
+        pyautogui.scroll(800)   # Positive number = Scroll Up
+        return "Scrolling up."
 
-    return "Command not recognized."
+    # 3. MEDIA CONTROLS (Pause/Start/Stop)
+    if "pause" in user_input or "stop" in user_input or "resume" in user_input or "start" in user_input:
+        pyautogui.press("space")
+        return "Media toggled."
 
+    # 4. PLAY MUSIC (Auto-Play)
+    if "play" in user_input:
+        song = user_input.replace("play", "").strip()
+        print(f"DEBUG: Auto-playing '{song}'...")
+        pywhatkit.playonyt(song)
+        return f"Playing {song} on YouTube."
 
+    # 5. CLOSE APPS / TABS
+    if "close" in user_input or "exit" in user_input:
+        target = user_input.replace("close", "").replace("exit", "").strip()
+        
+        # Scenario A: Browser Tabs (YouTube, Google, etc.)
+        if "youtube" in target or "tab" in target or "google" in target or "browser" in target:
+            pyautogui.hotkey('ctrl', 'w')  # Closes the current tab
+            return f"Closing {target} tab."
+            
+        # Scenario B: Windows (Notepad, Spotify, etc.)
+        else:
+            pyautogui.hotkey('alt', 'f4')  # Closes the active window
+            return f"Closing {target} window."
+
+    # 6. OPEN APPS (Fixed to remove "the")
+    if "open" in user_input or "launch" in user_input:
+        # Remove "open", "launch", AND "the" so we get just the app name
+        app_name = user_input.replace("open", "").replace("launch", "")
+        app_name = app_name.replace(" the ", " ").strip()  # THE FIX
+        
+        # Safety check: Don't try to open if nothing is left
+        if not app_name:
+            return "What app should I open?"
+        
+        system.open_app(app_name)
+        return f"Opening {app_name}..."
+
+    # 7. SEARCHING
+    if "search for" in user_input or "google" in user_input:
+        query = user_input.replace("search for", "").replace("google", "").strip()
+        browser.search_google(query)
+        return f"Searching Google for {query}."
+
+    # 8. TIME
+    if "time" in user_input:
+        return f"The time is {datetime.now().strftime('%I:%M %p')}."
+
+    # --- THE SLOW LANE (Llama 3) ---
+    print("DEBUG: Unknown command. Asking Llama 3...")
     
+    if not chat_history:
+        chat_history.append({"role": "system", "content": SYSTEM_PROMPT})
+    chat_history.append({"role": "user", "content": user_input})
+    
+    try:
+        # Using the fast model you installed
+        response = ollama.chat(model='llama3.2', messages=chat_history, keep_alive='60m')
+        ai_response = response['message']['content']
+        chat_history.append({"role": "assistant", "content": ai_response})
+        return ai_response
+    except Exception as e:
+        print(f"Brain Error: {e}")
+        return "I am having trouble thinking right now."

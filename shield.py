@@ -3,7 +3,7 @@ import tkinter as tk
 import time
 
 # Configuration
-PASSWORD = "hard life"
+PASSWORD = "open it"
 ESC_COUNT_REQUIRED = 5
 ESC_TIMEOUT = 2.0  # seconds - ESC presses must be within this time
 
@@ -39,7 +39,7 @@ def block_input():
     
     # Create the main window
     root = tk.Tk()
-    root.title("GONE_SHIELD")
+    root.title("EON_SHIELD")
     
     # Visual Style - Full screen black
     root.configure(background='black')
@@ -49,7 +49,7 @@ def block_input():
     # The "Lock" Text
     label = tk.Label(
         root, 
-        text="G O N E   S Y S T E M   L O C K E D\n\nVERBAL AUTHENTICATION REQUIRED", 
+        text="E O N   S Y S T E M   L O C K E D\n\nVERBAL AUTHENTICATION REQUIRED", 
         font=("Courier New", 20, "bold"), 
         fg="#00FF00",
         bg="black"

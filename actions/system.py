@@ -84,6 +84,18 @@ def smart_click(text):
     return f"Attempting to click '{text}'."
 
 
+def scroll_up(clicks=3):
+    """Scroll up on the current page."""
+    pyautogui.scroll(clicks)
+    return "Scrolling up."
+
+
+def scroll_down(clicks=3):
+    """Scroll down on the current page."""
+    pyautogui.scroll(-clicks)
+    return "Scrolling down."
+
+
 def next_field():
     """Move to next option/field using Tab."""
     pyautogui.press('tab')
@@ -174,3 +186,40 @@ def countdown(seconds):
     
     time.sleep(seconds)
     return "Time is up, My Lord."
+
+
+def click_list_item(index):
+    """
+    Finds all occurrences of 'ytdots.png', sorts them top-to-bottom,
+    and clicks the N-th one (with an offset to hit the video).
+    """
+    try:
+        # 1. Find ALL matches on screen
+        # We use a list() to convert the generator to a countable list
+        locations = list(pyautogui.locateAllOnScreen('images/ytdots.png', confidence=0.8))
+        
+        if not locations:
+            return "I cannot see any video lists on this screen."
+
+        # 2. Sort them by Y-coordinate (Top to Bottom)
+        # x[1] is the Y-coordinate (Height)
+        locations.sort(key=lambda x: x.top)
+
+        # 3. Check if the index exists (e.g., if you ask for 5th but there are only 3)
+        if index > len(locations) or index < 1:
+            return f"I only see {len(locations)} videos here."
+
+        # 4. Select the target (Index is 1-based, list is 0-based)
+        target = locations[index - 1]
+
+        # 5. Calculate Click Point (THE OFFSET)
+        # The dots are on the right. We want to click the Video Title (Left).
+        # Move 300 pixels to the LEFT of the dots.
+        click_x = target.left - 300
+        click_y = target.top + 10  # Slightly down to hit the center of the line
+
+        pyautogui.click(click_x, click_y)
+        return f"Clicking video number {index}."
+
+    except Exception as e:
+        return f"Visual Error: {e}"
